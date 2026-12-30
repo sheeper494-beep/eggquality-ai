@@ -1,0 +1,15 @@
+[project]
+name = "eggquality-ai"
+version = "0.1.0"
+description = "EggQuality AI: Egg Freshness Classification Using CNN and MobileNetV2 on a Streamlit Web App"
+authors = [
+    {name = "EggQuality AI Team", email = "noreply@github.com"},
+]
+dependencies = ["streamlit>=1.65.0", "tensorflow>=2.22.1", "scikit-learn>=1.7.2", "pandas>=2.3.3", "numpy>=2.2.6", "matplotlib>=3.10.9", "pillow>=12.3.0", "joblib>=1.6.0", "split-folders>=0.6.1", "kaggle>=1.7.4.5"]
+requires-python = ">=3.10"
+readme = "README.md"
+license = "MIT"
+
+
+[tool.pdm]
+distribution = false
