@@ -13,8 +13,8 @@ Output yang dihasilkan:
 - src/model/cnn_custom.keras
 - src/model/mobilenetv2.keras
 - src/model/class_names.json
-- results/cnn_custom_history.png
-- results/mobilenetv2_history.png
+- results/history_cnn.png
+- results/history_mobilenet.png
 - results/model_comparison.png
 - results/metrics.csv
 """
@@ -51,11 +51,12 @@ from tensorflow.keras.preprocessing.image import ImageDataGenerator
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATASET_DIR = BASE_DIR / "data" / "egg_dataset"
 TRAIN_DIR = DATASET_DIR / "train"
+VAL_DIR = DATASET_DIR / "val"
 TEST_DIR = DATASET_DIR / "test"
 MODEL_DIR = BASE_DIR / "src" / "model"
 RESULTS_DIR = BASE_DIR / "results"
 
-# Hyperparameter default sesuai spesifikasi UAP
+# Hyperparameter default sesuai spesifikasi UAP (6 kelas: A, AA, B, C, D, E)
 DEFAULT_IMG_SIZE = (224, 224)
 DEFAULT_BATCH_SIZE = 32
 DEFAULT_EPOCHS = 15
@@ -70,11 +71,12 @@ def set_reproducibility(seed: int = RANDOM_SEED) -> None:
 
 def create_data_generators(
     train_dir: Path,
+    val_dir: Path,
     test_dir: Path,
     img_size: Tuple[int, int] = DEFAULT_IMG_SIZE,
     batch_size: int = DEFAULT_BATCH_SIZE,
 ):
-    """Membuat ImageDataGenerator untuk data latih (dengan augmentasi) dan data uji."""
+    """Membuat ImageDataGenerator untuk train (augmentasi), validation, dan test."""
     train_datagen = ImageDataGenerator(
         rescale=1.0 / 255.0,
         rotation_range=15,
@@ -86,7 +88,7 @@ def create_data_generators(
         fill_mode="nearest",
     )
 
-    test_datagen = ImageDataGenerator(rescale=1.0 / 255.0)
+    eval_datagen = ImageDataGenerator(rescale=1.0 / 255.0)
 
     train_generator = train_datagen.flow_from_directory(
         directory=str(train_dir),
@@ -97,7 +99,17 @@ def create_data_generators(
         seed=RANDOM_SEED,
     )
 
-    test_generator = test_datagen.flow_from_directory(
+    # Gunakan folder val/ jika tersedia (split 80/10/10), jika tidak fallback ke test/
+    effective_val_dir = val_dir if val_dir.exists() else test_dir
+    val_generator = eval_datagen.flow_from_directory(
+        directory=str(effective_val_dir),
+        target_size=img_size,
+        batch_size=batch_size,
+        class_mode="categorical",
+        shuffle=False,
+    )
+
+    test_generator = eval_datagen.flow_from_directory(
         directory=str(test_dir),
         target_size=img_size,
         batch_size=batch_size,
@@ -105,7 +117,7 @@ def create_data_generators(
         shuffle=False,
     )
 
-    return train_generator, test_generator
+    return train_generator, val_generator, test_generator
 
 
 def build_cnn_custom(input_shape: Tuple[int, int, int], num_classes: int) -> models.Model:
@@ -319,6 +331,7 @@ def save_class_names(class_indices: Dict[str, int], output_path: Path) -> List[s
 
 def train_and_evaluate_all(
     train_dir: Path = TRAIN_DIR,
+    val_dir: Path = VAL_DIR,
     test_dir: Path = TEST_DIR,
     epochs: int = DEFAULT_EPOCHS,
     batch_size: int = DEFAULT_BATCH_SIZE,
@@ -339,7 +352,9 @@ def train_and_evaluate_all(
     MODEL_DIR.mkdir(parents=True, exist_ok=True)
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 
-    train_gen, test_gen = create_data_generators(train_dir, test_dir, img_size, batch_size)
+    train_gen, val_gen, test_gen = create_data_generators(
+        train_dir, val_dir, test_dir, img_size, batch_size
+    )
     if train_gen.samples == 0 or test_gen.samples == 0:
         print(
             "[ERROR] Tidak ada gambar di folder train/ atau test/. "
@@ -372,7 +387,7 @@ def train_and_evaluate_all(
     start_cnn = time.time()
     cnn_history = cnn_model.fit(
         train_gen,
-        validation_data=test_gen,
+        validation_data=val_gen,
         epochs=epochs,
         callbacks=[early_stopping],
     )
@@ -382,7 +397,7 @@ def train_and_evaluate_all(
     cnn_model.save(cnn_model_path)
     print(f"[INFO] Model CNN Custom disimpan ke: {cnn_model_path}")
 
-    plot_training_history(cnn_history, "CNN Custom", RESULTS_DIR / "cnn_custom_history.png")
+    plot_training_history(cnn_history, "CNN Custom", RESULTS_DIR / "history_cnn.png")
     cnn_metrics = evaluate_model(cnn_model, test_gen, class_names, "CNN Custom", cnn_duration)
     metrics_records.append(cnn_metrics)
 
@@ -398,7 +413,7 @@ def train_and_evaluate_all(
     start_mobilenet = time.time()
     mobilenet_history = mobilenet_model.fit(
         train_gen,
-        validation_data=test_gen,
+        validation_data=val_gen,
         epochs=epochs,
         callbacks=[early_stopping],
     )
@@ -408,7 +423,7 @@ def train_and_evaluate_all(
     mobilenet_model.save(mobilenet_model_path)
     print(f"[INFO] Model MobileNetV2 disimpan ke: {mobilenet_model_path}")
 
-    plot_training_history(mobilenet_history, "MobileNetV2", RESULTS_DIR / "mobilenetv2_history.png")
+    plot_training_history(mobilenet_history, "MobileNetV2", RESULTS_DIR / "history_mobilenet.png")
     mobilenet_metrics = evaluate_model(
         mobilenet_model, test_gen, class_names, "MobileNetV2", mobilenet_duration
     )

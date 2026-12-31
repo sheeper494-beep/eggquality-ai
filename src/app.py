@@ -95,12 +95,17 @@ st.markdown(
 
 
 @st.cache_resource(show_spinner="Memuat model deep learning...")
+def _load_keras_model(model_path_str: str) -> tf.keras.Model:
+    """Memuat model Keras dari disk dan menyimpannya di cache resource."""
+    return tf.keras.models.load_model(model_path_str)
+
+
 def load_model_cached(model_path_str: str) -> Optional[tf.keras.Model]:
-    """Memuat model Keras dari disk dengan cache agar tidak dimuat ulang setiap interaksi."""
+    """Memeriksa keberadaan file model sebelum memuat agar nilai None tidak ter-cache."""
     model_path = Path(model_path_str)
     if not model_path.is_file():
         return None
-    return tf.keras.models.load_model(str(model_path))
+    return _load_keras_model(str(model_path))
 
 
 @st.cache_data
@@ -113,13 +118,65 @@ def load_class_names(path_str: str) -> List[str]:
         return json.load(f)
 
 
+def normalize_metrics_df(df: pd.DataFrame) -> pd.DataFrame:
+    """Menormalisasi nama kolom metrics.csv agar case-insensitive (mis. 'f1' -> 'F1-Score')."""
+    alias_map = {
+        "model": "Model",
+        "model_name": "Model",
+        "nama_model": "Model",
+        "accuracy": "Accuracy",
+        "acc": "Accuracy",
+        "precision": "Precision",
+        "prec": "Precision",
+        "recall": "Recall",
+        "rec": "Recall",
+        "f1": "F1-Score",
+        "f1-score": "F1-Score",
+        "f1_score": "F1-Score",
+        "f1score": "F1-Score",
+        "total_params": "Total Params",
+        "params": "Total Params",
+        "training_time_sec": "Training Time (s)",
+        "training_time": "Training Time (s)",
+    }
+
+    renamed = {}
+    for col in df.columns:
+        key = str(col).strip().lower()
+        if key in alias_map:
+            renamed[col] = alias_map[key]
+
+    return df.rename(columns=renamed)
+
+
+def format_metric_pct(value: object) -> str:
+    """Memformat nilai metrik menjadi persentase (mendukung skala 0..1 maupun 0..100)."""
+    try:
+        num = float(value)
+    except (TypeError, ValueError):
+        return str(value)
+    if num <= 1.0:
+        num *= 100.0
+    return f"{num:.2f}%"
+
+
+def metric_to_float_01(value: object) -> float:
+    """Mengubah nilai metrik ke float skala 0..1 untuk perbandingan dan grafik."""
+    try:
+        num = float(value)
+    except (TypeError, ValueError):
+        return 0.0
+    return num / 100.0 if num > 1.0 else num
+
+
 @st.cache_data
 def load_metrics(path_str: str) -> Optional[pd.DataFrame]:
-    """Membaca tabel perbandingan metrik dari results/metrics.csv."""
+    """Membaca dan menormalisasi tabel perbandingan metrik dari results/metrics.csv."""
     path = Path(path_str)
     if not path.is_file():
         return None
-    return pd.read_csv(path)
+    df = pd.read_csv(path)
+    return normalize_metrics_df(df)
 
 
 def preprocess_image(image: Image.Image) -> np.ndarray:
@@ -188,14 +245,22 @@ def render_sidebar() -> str:
         st.markdown(
             "- **Sumber:** [MMU Egg Grading Dataset](https://www.kaggle.com/datasets/xinyaowong/mmu-egg-grading-dataset)\n"
             "- **Jenis Data:** Citra RGB (224×224 px)\n"
-            "- **Target UAP:** ≥ 5.000 gambar & ≥ 3 kelas\n"
-            "- **Pembagian:** 80% Train / 20% Test"
+            "- **Jumlah Data:** 5.580 gambar (6 kelas: A, AA, B, C, D, E)\n"
+            "- **Pembagian:** 80% Train / 10% Val / 10% Test"
         )
 
         st.markdown("---")
         st.caption("Proyek UAP Pembelajaran Mesin • EggQuality AI")
 
     return selected_model_key
+
+
+def _find_first_existing(candidates: List[Path]) -> Optional[Path]:
+    """Mengembalikan path pertama yang tersedia dari daftar kandidat."""
+    for path in candidates:
+        if path.is_file():
+            return path
+    return None
 
 
 def render_comparison_section() -> None:
@@ -212,43 +277,49 @@ def render_comparison_section() -> None:
         )
         return
 
-    # Tampilkan metrik terbaik dalam kartu metric
-    best_row = metrics_df.sort_values(by="F1-Score", ascending=False).iloc[0]
+    # Tentukan kolom pengurutan terbaik secara aman tanpa memicu KeyError
+    metric_cols = [c for c in ["Accuracy", "Precision", "Recall", "F1-Score"] if c in metrics_df.columns]
+    sort_col = "F1-Score" if "F1-Score" in metrics_df.columns else (metric_cols[0] if metric_cols else None)
+    model_col = "Model" if "Model" in metrics_df.columns else metrics_df.columns[0]
+
+    best_row = metrics_df.sort_values(by=sort_col, ascending=False).iloc[0] if sort_col else metrics_df.iloc[0]
     mcol1, mcol2, mcol3, mcol4 = st.columns(4)
-    mcol1.metric("🏆 Model Terbaik", str(best_row["Model"]))
-    mcol2.metric("🎯 Best Accuracy", f"{best_row['Accuracy'] * 100:.2f}%")
-    mcol3.metric("⚖️ Best F1-Score", f"{best_row['F1-Score'] * 100:.2f}%")
-    mcol4.metric("🔎 Best Recall", f"{best_row['Recall'] * 100:.2f}%")
+    mcol1.metric("🏆 Model Terbaik", str(best_row[model_col]))
+    mcol2.metric("🎯 Best Accuracy", format_metric_pct(best_row["Accuracy"]) if "Accuracy" in best_row else "-")
+    mcol3.metric("⚖️ Best F1-Score", format_metric_pct(best_row["F1-Score"]) if "F1-Score" in best_row else "-")
+    mcol4.metric("🔎 Best Recall", format_metric_pct(best_row["Recall"]) if "Recall" in best_row else "-")
 
     # Tabel perbandingan
     st.subheader("Tabel Metrik Evaluasi (Test Set)")
     display_df = metrics_df.copy()
-    for col in ["Accuracy", "Precision", "Recall", "F1-Score"]:
-        if col in display_df.columns:
-            display_df[col] = display_df[col].apply(lambda v: f"{v * 100:.2f}%")
+    for col in metric_cols:
+        display_df[col] = display_df[col].apply(format_metric_pct)
     st.dataframe(display_df, use_container_width=True, hide_index=True)
 
-    # Tampilkan grafik evaluasi yang tersimpan jika tersedia
-    comp_img = RESULTS_DIR / "model_comparison.png"
-    cnn_hist = RESULTS_DIR / "cnn_custom_history.png"
-    mobilenet_hist = RESULTS_DIR / "mobilenetv2_history.png"
+    # Tampilkan grafik evaluasi yang tersimpan (mendukung dua konvensi nama file)
+    comp_img = _find_first_existing([RESULTS_DIR / "model_comparison.png"])
+    cnn_hist = _find_first_existing([RESULTS_DIR / "history_cnn.png", RESULTS_DIR / "cnn_custom_history.png"])
+    mobilenet_hist = _find_first_existing(
+        [RESULTS_DIR / "history_mobilenet.png", RESULTS_DIR / "mobilenetv2_history.png"]
+    )
 
     chart_tabs = st.tabs(["Perbandingan Metrik", "Riwayat CNN Custom", "Riwayat MobileNetV2"])
     with chart_tabs[0]:
-        if comp_img.is_file():
+        if comp_img is not None:
             st.image(str(comp_img), caption="Perbandingan Accuracy, Precision, Recall, dan F1-Score", use_container_width=True)
-        else:
-            st.bar_chart(metrics_df.set_index("Model")[["Accuracy", "Precision", "Recall", "F1-Score"]])
+        elif metric_cols:
+            chart_data = metrics_df.set_index(model_col)[metric_cols].map(metric_to_float_01)
+            st.bar_chart(chart_data)
     with chart_tabs[1]:
-        if cnn_hist.is_file():
+        if cnn_hist is not None:
             st.image(str(cnn_hist), caption="Training History - CNN Custom", use_container_width=True)
         else:
-            st.caption("Grafik `results/cnn_custom_history.png` belum tersedia.")
+            st.caption("Grafik `results/history_cnn.png` belum tersedia.")
     with chart_tabs[2]:
-        if mobilenet_hist.is_file():
+        if mobilenet_hist is not None:
             st.image(str(mobilenet_hist), caption="Training History - MobileNetV2", use_container_width=True)
         else:
-            st.caption("Grafik `results/mobilenetv2_history.png` belum tersedia.")
+            st.caption("Grafik `results/history_mobilenet.png` belum tersedia.")
 
 
 def main() -> None:

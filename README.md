@@ -23,7 +23,7 @@ Proyek **Ujian Akhir Praktikum (UAP) Pembelajaran Mesin** yang mengklasifikasika
 Penilaian kualitas dan kesegaran telur secara manual di industri peternakan maupun pasar tradisional sering kali memakan waktu, subjektif, dan rentan terhadap kesalahan manusia. Dengan memanfaatkan *Computer Vision* dan *Deep Learning*, klasifikasi kualitas telur dapat dilakukan secara otomatis, cepat, dan konsisten hanya dari citra telur.
 
 Tujuan proyek ini adalah:
-- Mengimplementasikan pipeline klasifikasi citra telur lengkap mulai dari pengunduhan data, pembagian data (*train/test split*), augmentasi, pelatihan, hingga evaluasi.
+- Mengimplementasikan pipeline klasifikasi citra telur lengkap mulai dari pengunduhan data, pembagian data (*train/val/test split*), augmentasi, pelatihan, hingga evaluasi.
 - Membandingkan performa dua model *deep learning* (**CNN Custom** dan **MobileNetV2**) berdasarkan metrik *Accuracy*, *Precision*, *Recall*, dan *F1-Score*.
 - Membangun antarmuka web **Streamlit** yang responsif, informatif, dan mudah digunakan oleh pengguna akhir.
 
@@ -31,11 +31,12 @@ Tujuan proyek ini adalah:
 
 ## 2. Dataset
 
-- **Nama Dataset:** [MMU Egg Grading Dataset](https://www.kaggle.com/datasets/xinyaowong/mmu-egg-grading-dataset?select=Self-Collected+Dataset)
+- **Nama Dataset:** [MMU Egg Grading Dataset](https://www.kaggle.com/datasets/xinyaowong/mmu-egg-grading-dataset)
 - **Slug Kaggle:** `xinyaowong/mmu-egg-grading-dataset`
 - **Jenis Data:** Citra RGB (diubah ukurannya menjadi `224×224` piksel)
-- **Kriteria UAP:** Minimal **5.000 gambar** dan minimal **3 kelas target**.
-- **Strategi Pembagian & Augmentasi:** Script `training/prepare_data.py` otomatis membagi dataset menjadi **80% Train / 20% Test** menggunakan `splitfolders`, menyeimbangkan jumlah sampel per kelas, dan melakukan augmentasi (*rotation*, *horizontal flip*, *zoom*, dan *brightness*) bila total gambar kurang dari 5.000.
+- **Jumlah Total Data:** **5.580 gambar** (memenuhi syarat minimal UAP ≥ 5.000 gambar)
+- **Kelas Target (6 Kelas):** `A`, `AA`, `B`, `C`, `D`, `E` (memenuhi syarat minimal UAP ≥ 3 kelas)
+- **Pembagian Data:** **80% Train / 10% Val / 10% Test**
 
 ---
 
@@ -45,23 +46,23 @@ Tujuan proyek ini adalah:
 eggquality-ai/
 ├── data/
 │   ├── raw/                     # Dataset mentah dari Kaggle (diabaikan git)
-│   └── egg_dataset/
+│   └── egg_dataset/             # Dataset siap latih (diabaikan git)
 │       ├── train/<kelas>/       # Data latih (80%)
-│       └── test/<kelas>/        # Data uji (20%)
+│       ├── val/<kelas>/         # Data validasi (10%)
+│       └── test/<kelas>/        # Data uji (10%)
 ├── results/                     # Grafik evaluasi & tabel metrics.csv
-│   ├── cnn_custom_history.png
-│   ├── mobilenetv2_history.png
-│   ├── model_comparison.png
+│   ├── history_cnn.png
+│   ├── history_mobilenet.png
 │   └── metrics.csv
 ├── src/
 │   ├── model/
 │   │   ├── cnn_custom.keras     # Model 1 hasil training
 │   │   ├── mobilenetv2.keras    # Model 2 hasil training
-│   │   └── class_names.json     # Urutan label kelas model
+│   │   └── class_names.json     # Urutan label kelas model (A, AA, B, C, D, E)
 │   └── app.py                   # Aplikasi web Streamlit
 ├── training/
 │   ├── download_dataset.py      # Unduh dataset otomatis via Kaggle API
-│   ├── prepare_data.py          # Split 80:20, augmentasi & penyeimbangan kelas
+│   ├── prepare_data.py          # Split data, augmentasi & penyeimbangan kelas
 │   └── train.py                 # Training, evaluasi, & simpan model/grafik
 ├── pyproject.toml               # Konfigurasi proyek & dependensi PDM
 ├── requirements.txt             # Ekspor dependensi untuk deployment Streamlit
@@ -76,13 +77,13 @@ eggquality-ai/
 ### Prasyarat
 - Python `>= 3.10`
 - [PDM (Python Dependency Manager)](https://pdm-project.org/)
-- Akun Kaggle untuk mengunduh dataset
+- Akun Kaggle untuk mengunduh dataset (opsional jika dataset sudah ada di `data/raw/`)
 
 ### Langkah Instalasi
 
 1. **Clone repositori ini:**
    ```bash
-   git clone https://github.com/<username>/eggquality-ai.git
+   git clone https://github.com/sheeper494-beep/eggquality-ai.git
    cd eggquality-ai
    ```
 
@@ -91,22 +92,11 @@ eggquality-ai/
    pdm install
    ```
 
-3. **Konfigurasi `kaggle.json` (untuk unduh dataset otomatis):**
-   - Login ke [Kaggle](https://www.kaggle.com/) → buka **Settings** → bagian **API** → klik **Create New Token**.
-   - File `kaggle.json` akan terunduh ke komputer Anda.
-   - Letakkan file tersebut di direktori konfigurasi Kaggle:
-     - **Linux / macOS:**
-       ```bash
-       mkdir -p ~/.kaggle
-       mv ~/Downloads/kaggle.json ~/.kaggle/kaggle.json
-       chmod 600 ~/.kaggle/kaggle.json
-       ```
-     - **Windows (PowerShell):**
-       ```powershell
-       mkdir $HOME\.kaggle -Force
-       Move-Item $HOME\Downloads\kaggle.json $HOME\.kaggle\kaggle.json
-       ```
-   - *(Opsional)* Anda juga dapat menggunakan *environment variable* `KAGGLE_USERNAME` dan `KAGGLE_KEY`.
+3. **Konfigurasi `kaggle.json` (opsional, untuk unduh dataset otomatis):**
+   - Login ke [Kaggle](https://www.kaggle.com/) → **Settings** → **API** → **Create Legacy API Key** (atau **Create New Token**).
+   - Simpan `kaggle.json` di:
+     - **Linux / macOS:** `~/.kaggle/kaggle.json` (`chmod 600 ~/.kaggle/kaggle.json`)
+     - **Windows:** `C:\Users\<Username>\.kaggle\kaggle.json`
 
 ---
 
@@ -116,30 +106,20 @@ eggquality-ai/
 ```bash
 pdm run python training/download_dataset.py
 ```
-Dataset akan diunduh dan diekstrak ke folder `data/raw/`.
 
-### B. Persiapan Data (Split 80:20 + Augmentasi + Balancing)
+### B. Persiapan Data
 ```bash
 pdm run python training/prepare_data.py
 ```
-Script ini akan:
-- Mendeteksi subfolder kelas secara otomatis (memprioritaskan folder `Self-Collected Dataset` bila tersedia).
-- Membagi dataset menjadi `data/egg_dataset/train/` (80%) dan `data/egg_dataset/test/` (20%).
-- Menyeimbangkan jumlah gambar antar kelas dan menerapkan augmentasi bila total gambar `< 5.000`.
 
 ### C. Latih dan Evaluasi Kedua Model
 ```bash
 pdm run python training/train.py
 ```
-Anda juga dapat menyesuaikan parameter opsional:
+Opsi hyperparameter:
 ```bash
 pdm run python training/train.py --epochs 15 --batch-size 32 --img-size 224
 ```
-Output yang dihasilkan:
-- `src/model/cnn_custom.keras`
-- `src/model/mobilenetv2.keras`
-- `src/model/class_names.json`
-- `results/metrics.csv` serta grafik training history, confusion matrix, dan perbandingan metrik.
 
 ### D. Jalankan Aplikasi Web Streamlit
 ```bash
@@ -151,82 +131,95 @@ pdm run streamlit run src/app.py
 ## 6. Deskripsi & Arsitektur Model
 
 ### Model 1: CNN Custom (Baseline dari Nol)
-Arsitektur Convolutional Neural Network yang dilatih dari bobot acak (*from scratch*) untuk menjadi *baseline* perbandingan:
 - Input: `(224, 224, 3)` dengan rescale `1/255`
 - Blok 1: `Conv2D(32, 3×3, relu, same)` → `MaxPooling2D(2×2)`
 - Blok 2: `Conv2D(64, 3×3, relu, same)` → `MaxPooling2D(2×2)`
 - Blok 3: `Conv2D(128, 3×3, relu, same)` → `MaxPooling2D(2×2)`
-- Classifier Head: `Flatten` → `Dense(128, relu)` → `Dropout(0.4)` → `Dense(num_classes, softmax)`
+- Classifier Head: `Flatten` → `Dense(128, relu)` → `Dropout(0.4)` → `Dense(6, softmax)`
 - Optimizer: `Adam(lr=1e-3)` | Loss: `categorical_crossentropy` | Callback: `EarlyStopping(monitor='val_loss', patience=3, restore_best_weights=True)`
 
 ### Model 2: MobileNetV2 (Transfer Learning)
-Menggunakan arsitektur efisien berbasis *inverted residual blocks* dan *depthwise separable convolutions* yang telah dilatih pada jutaan gambar **ImageNet**:
 - Input: `(224, 224, 3)` dengan rescale `1/255`
 - Backbone: `MobileNetV2(include_top=False, weights='imagenet')` dengan status **frozen** (`trainable=False`)
-- Classifier Head: `GlobalAveragePooling2D` → `Dropout(0.4)` → `Dense(128, relu)` → `Dense(num_classes, softmax)`
+- Classifier Head: `GlobalAveragePooling2D` → `Dropout(0.4)` → `Dense(128, relu)` → `Dense(6, softmax)`
 - Optimizer: `Adam(lr=1e-3)` | Loss: `categorical_crossentropy` | Callback: `EarlyStopping(monitor='val_loss', patience=3, restore_best_weights=True)`
 
 ---
 
 ## 7. Hasil & Analisis Perbandingan Model
 
-> **Catatan:** Pada lingkungan pembuatan repositori ini, kredensial Kaggle (`kaggle.json`) belum tersedia sehingga proses *training* belum dijalankan. Jalankan `training/download_dataset.py` → `training/prepare_data.py` → `training/train.py`, lalu perbarui tabel di bawah ini sesuai isi file `results/metrics.csv`.
+> **Catatan:** Setelah `results/metrics.csv`, `results/history_cnn.png`, dan `results/history_mobilenet.png` dari folder Windows Anda di-push ke repositori ini, ganti nilai placeholder pada tabel di bawah sesuai isi `results/metrics.csv`.
 
-| Model | Accuracy | Precision | Recall | F1-Score | Total Params | Waktu Training (detik) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **CNN Custom** | _Isi dari metrics.csv_ | _Isi dari metrics.csv_ | _Isi dari metrics.csv_ | _Isi dari metrics.csv_ | _Isi dari metrics.csv_ | _Isi dari metrics.csv_ |
-| **MobileNetV2** | _Isi dari metrics.csv_ | _Isi dari metrics.csv_ | _Isi dari metrics.csv_ | _Isi dari metrics.csv_ | _Isi dari metrics.csv_ | _Isi dari metrics.csv_ |
+| Model | Accuracy | Precision | Recall | F1-Score |
+| :--- | :---: | :---: | :---: | :---: |
+| **CNN Custom** | _Isi dari `metrics.csv`_ | _Isi dari `metrics.csv`_ | _Isi dari `metrics.csv`_ | _Isi dari `metrics.csv`_ |
+| **MobileNetV2** | _Isi dari `metrics.csv`_ | _Isi dari `metrics.csv`_ | _Isi dari `metrics.csv`_ | _Isi dari `metrics.csv`_ |
 
-Grafik evaluasi otomatis tersimpan di folder `results/` dan ditampilkan langsung pada tab **Perbandingan Performa Model** di aplikasi Streamlit.
+### Grafik Riwayat Pelatihan
+
+**CNN Custom:**
+![History CNN Custom](results/history_cnn.png)
+
+**MobileNetV2 (Transfer Learning):**
+![History MobileNetV2](results/history_mobilenet.png)
 
 ---
 
 ## 8. Mengapa MobileNetV2 Lebih Unggul?
 
-1. **Transfer Learning (Pretrained ImageNet):** MobileNetV2 sudah mempelajari representasi fitur visual tingkat rendah hingga tinggi (tepi, tekstur cangkang, pola warna, bayangan, dan bentuk) dari ~1,4 juta gambar ImageNet, sehingga sangat efektif bahkan pada dataset domain spesifik seperti citra telur.
-2. **Arsitektur Lebih Ringan & Efisien:** Berkat penggunaan *Depthwise Separable Convolutions* dan *Inverted Residual Bottlenecks*, jumlah komputasi dan parameter latih pada bagian *head* jauh lebih kecil dibandingkan `Flatten -> Dense(128)` pada CNN Custom.
-3. **Konvergensi Lebih Cepat & Stabil:** Dengan *base model* yang dibekukan dan `GlobalAveragePooling2D`, risiko *overfitting* berkurang drastis dan akurasi validasi biasanya meningkat lebih cepat dalam jumlah *epoch* yang sama.
+1. **Transfer Learning (Pretrained ImageNet):** MobileNetV2 telah mempelajari fitur visual umum (tepi, tekstur cangkang, warna, bayangan, bentuk) dari jutaan gambar ImageNet sehingga lebih cepat mengenali pola pada 6 kelas kualitas telur (`A, AA, B, C, D, E`).
+2. **Arsitektur Lebih Ringan & Efisien:** Penggunaan *Depthwise Separable Convolutions* dan *Inverted Residual Bottlenecks* dengan `GlobalAveragePooling2D` membuat jumlah parameter latih jauh lebih hemat dibandingkan `Flatten -> Dense(128)` pada CNN Custom.
+3. **Konvergensi Lebih Stabil:** Risiko *overfitting* cenderung lebih rendah pada jumlah epoch yang sama. *(Apabila pada hasil eksperimen tertentu CNN Custom mencatat skor lebih tinggi, hal tersebut dapat terjadi karena fitur spesifik dataset telur yang sangat sederhana atau perlu penyesuaian fine-tuning & preprocessing pada MobileNetV2.)*
 
 ---
 
 ## 9. Panduan Deployment ke Streamlit Community Cloud
 
-1. **Pastikan `requirements.txt` selalu terbaru:**
-   ```bash
-   pdm export -o requirements.txt --without-hashes
-   ```
+### Langkah 1 — Pastikan `requirements.txt` & File Hasil Training Siap
+```bash
+pdm export -o requirements.txt --without-hashes
+```
+Pastikan file berikut ada di repositori:
+- `src/app.py`
+- `src/model/cnn_custom.keras`
+- `src/model/mobilenetv2.keras`
+- `src/model/class_names.json`
+- `results/metrics.csv`
+- `results/history_cnn.png`
+- `results/history_mobilenet.png`
+- `requirements.txt`
 
-2. **Commit file model `.keras` atau gunakan Git LFS:**
-   - File `src/model/cnn_custom.keras`, `src/model/mobilenetv2.keras`, dan `src/model/class_names.json` **harus ikut masuk ke repositori GitHub** agar dapat dimuat oleh Streamlit Cloud.
-   - Jika ukuran salah satu file `.keras` mendekati atau melebihi batas 100 MB di GitHub, gunakan **Git LFS**:
-     ```bash
-     git lfs install
-     git lfs track "*.keras"
-     git add .gitattributes src/model/*.keras src/model/class_names.json
-     ```
+### Langkah 2 — Menangani File `.keras` Berukuran Besar (> 100 MB)
+GitHub menolak file biasa di atas **100 MB**. Gunakan salah satu metode berikut:
 
-3. **Push proyek ke GitHub:**
-   ```bash
-   git add .
-   git commit -m "Complete EggQuality AI project"
-   git push origin main
-   ```
+- **Opsi A — Git LFS (Direkomendasikan untuk Streamlit Cloud):**
+  ```bash
+  git lfs install
+  git lfs track "*.keras"
+  git add .gitattributes src/model/*.keras src/model/class_names.json results/
+  git commit -m "Add trained models and evaluation results"
+  git push origin main
+  ```
+- **Opsi B — GitHub Releases (Jika kuota Git LFS terbatas):**
+  1. Buka halaman repositori di GitHub → **Releases** → **Create a new release**.
+  2. Upload `cnn_custom.keras` dan `mobilenetv2.keras` sebagai asset release.
+  3. Tambahkan logika unduh otomatis (`urllib`/`requests`) di `src/app.py` bila file belum ada di `src/model/`.
 
-4. **Deploy di Streamlit Community Cloud:**
-   - Buka [https://share.streamlit.io](https://share.streamlit.io) dan login dengan akun GitHub Anda.
-   - Klik **New app** → pilih repositori `eggquality-ai` dan branch `main`.
-   - Isi **Main file path** dengan:
-     ```text
-     src/app.py
-     ```
-   - Klik **Deploy!** dan tunggu proses instalasi dependensi dari `requirements.txt` selesai.
+### Langkah 3 — Deploy di Streamlit Community Cloud
+1. Buka [https://share.streamlit.io](https://share.streamlit.io) dan login dengan akun GitHub Anda.
+2. Klik **New app**.
+3. Isi konfigurasi:
+   - **Repository:** `sheeper494-beep/eggquality-ai`
+   - **Branch:** `main`
+   - **Main file path:** `src/app.py`
+4. Klik **Deploy!** dan tunggu proses instalasi dependensi dari `requirements.txt` selesai.
 
 ---
 
 ## 10. Tautan Demo Langsung
 
-- **Aplikasi Streamlit:** `[Isi tautan setelah deploy, contoh: https://eggquality-ai.streamlit.app]`
-- **Repositori GitHub:** `[Isi tautan repositori GitHub Anda]`
+- **Streamlit Community Cloud:** `<!-- Tempel URL demo setelah deploy, contoh: https://eggquality-ai.streamlit.app -->`
+- **Repositori GitHub:** https://github.com/sheeper494-beep/eggquality-ai
 
 ---
 
