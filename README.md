@@ -175,14 +175,6 @@ Evaluasi dilakukan pada **test set** (6 kelas: `A, AA, B, C, D, E`) dan disimpan
 
 ---
 
-
-## 9. Tautan Demo 
-
-- **Streamlit Community Cloud:** `<!-- Tempel URL demo setelah deploy, contoh: https://eggquality-ai.streamlit.app -->`
-- **Repositori GitHub:** https://github.com/sheeper494-beep/eggquality-ai
-
----
-
 ## Lisensi
 
 Proyek ini menggunakan lisensi MIT. Lihat file [LICENSE](LICENSE) untuk informasi lebih lanjut.
