@@ -1,0 +1,3 @@
+model,accuracy,precision,recall,f1
+CNN Custom,0.8423,0.8485,0.8423,0.8403
+MobileNetV2,0.8692,0.8754,0.8692,0.8686
