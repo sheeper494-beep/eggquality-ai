@@ -175,50 +175,8 @@ Evaluasi dilakukan pada **test set** (6 kelas: `A, AA, B, C, D, E`) dan disimpan
 
 ---
 
-## 9. Panduan Deployment ke Streamlit Community Cloud
 
-### Langkah 1 — Pastikan `requirements.txt` & File Hasil Training Siap
-```bash
-pdm export -o requirements.txt --without-hashes
-```
-Pastikan file berikut ada di repositori:
-- `src/app.py`
-- `src/model/cnn_custom.keras`
-- `src/model/mobilenetv2.keras`
-- `src/model/class_names.json`
-- `results/metrics.csv`
-- `results/history_cnn.png`
-- `results/history_mobilenet.png`
-- `requirements.txt`
-
-### Langkah 2 — Menangani File `.keras` Berukuran Besar (> 100 MB)
-GitHub menolak file biasa di atas **100 MB**. Gunakan salah satu metode berikut:
-
-- **Opsi A — Git LFS (Direkomendasikan untuk Streamlit Cloud):**
-  ```bash
-  git lfs install
-  git lfs track "*.keras"
-  git add .gitattributes src/model/*.keras src/model/class_names.json results/
-  git commit -m "Add trained models and evaluation results"
-  git push origin main
-  ```
-- **Opsi B — GitHub Releases (Jika kuota Git LFS terbatas):**
-  1. Buka halaman repositori di GitHub → **Releases** → **Create a new release**.
-  2. Upload `cnn_custom.keras` dan `mobilenetv2.keras` sebagai asset release.
-  3. Tambahkan logika unduh otomatis (`urllib`/`requests`) di `src/app.py` bila file belum ada di `src/model/`.
-
-### Langkah 3 — Deploy di Streamlit Community Cloud
-1. Buka [https://share.streamlit.io](https://share.streamlit.io) dan login dengan akun GitHub Anda.
-2. Klik **New app**.
-3. Isi konfigurasi:
-   - **Repository:** `sheeper494-beep/eggquality-ai`
-   - **Branch:** `main`
-   - **Main file path:** `src/app.py`
-4. Klik **Deploy!** dan tunggu proses instalasi dependensi dari `requirements.txt` selesai.
-
----
-
-## 10. Tautan Demo Langsung
+## 9. Tautan Demo 
 
 - **Streamlit Community Cloud:** `<!-- Tempel URL demo setelah deploy, contoh: https://eggquality-ai.streamlit.app -->`
 - **Repositori GitHub:** https://github.com/sheeper494-beep/eggquality-ai
