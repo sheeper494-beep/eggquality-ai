@@ -975,34 +975,37 @@ def render_hero() -> None:
     )
 
 
+def _render_html(html_content: str) -> None:
+    """Merender HTML tanpa indentasi agar parser Markdown Streamlit tidak menganggapnya code block."""
+    compact = "".join(line.strip() for line in html_content.splitlines() if line.strip())
+    st.markdown(compact, unsafe_allow_html=True)
+
+
 def render_grade_reference() -> None:
     """Menampilkan strip referensi arti grade telur AA–E (standar berat Malaysia)."""
-    st.markdown(
+    _render_html(
         """
         <div class="section-heading">
             <h2>🏷️ Referensi Grade Telur (Standar Malaysia)</h2>
             <p>Pengelompokan kelas pada MMU Egg Grading Dataset berdasarkan kisaran berat telur per butir.</p>
         </div>
-        """,
-        unsafe_allow_html=True,
+        """
     )
 
     cards_html = []
     for grade in GRADE_ORDER:
         meta = GRADE_INFO[grade]
         cards_html.append(
-            f"""
-            <div class="grade-chip-card" style="border-top: 3px solid {meta['color']};">
-                <div class="grade-chip-badge" style="color:{meta['color']}; background:{meta['bg']}; border:1px solid {meta['border']};">
-                    Grade {grade}
-                </div>
-                <div class="grade-chip-weight">{meta['weight']}</div>
-                <div class="grade-chip-desc">{meta['desc']}</div>
-            </div>
-            """
+            f'<div class="grade-chip-card" style="border-top: 3px solid {meta["color"]};">'
+            f'<div class="grade-chip-badge" style="color:{meta["color"]}; background:{meta["bg"]}; border:1px solid {meta["border"]};">'
+            f"Grade {grade}"
+            f"</div>"
+            f'<div class="grade-chip-weight">{meta["weight"]}</div>'
+            f'<div class="grade-chip-desc">{meta["desc"]}</div>'
+            f"</div>"
         )
 
-    st.markdown(f'<div class="grade-grid">{"".join(cards_html)}</div>', unsafe_allow_html=True)
+    _render_html(f'<div class="grade-grid">{"".join(cards_html)}</div>')
 
 
 def render_probability_bars(prob_df: pd.DataFrame) -> None:
@@ -1020,23 +1023,21 @@ def render_probability_bars(prob_df: pd.DataFrame) -> None:
         label_suffix = " (Teratas)" if idx == 0 else ""
 
         rows_html.append(
-            f"""
-            <div class="prob-row">
-                <div class="prob-row-top">
-                    <span class="prob-label">
-                        <span class="prob-dot" style="background:{dot_color};"></span>
-                        Grade {html.escape(kelas)}{label_suffix}
-                    </span>
-                    <span class="prob-pct">{prob_pct:.2f}%</span>
-                </div>
-                <div class="prob-track">
-                    <div class="prob-fill" style="width:{prob_pct:.2f}%; background:{bar_color};"></div>
-                </div>
-            </div>
-            """
+            f'<div class="prob-row">'
+            f'<div class="prob-row-top">'
+            f'<span class="prob-label">'
+            f'<span class="prob-dot" style="background:{dot_color};"></span>'
+            f"Grade {html.escape(kelas)}{label_suffix}"
+            f"</span>"
+            f'<span class="prob-pct">{prob_pct:.2f}%</span>'
+            f"</div>"
+            f'<div class="prob-track">'
+            f'<div class="prob-fill" style="width:{prob_pct:.2f}%; background:{bar_color};"></div>'
+            f"</div>"
+            f"</div>"
         )
 
-    st.markdown(f'<div class="prob-list">{"".join(rows_html)}</div>', unsafe_allow_html=True)
+    _render_html(f'<div class="prob-list">{"".join(rows_html)}</div>')
 
 
 def _find_first_existing(candidates: List[Path]) -> Optional[Path]:
@@ -1060,26 +1061,22 @@ def render_metric_comparison_bars(metrics_df: pd.DataFrame, model_col: str, metr
             pct = max(0.0, min(100.0, val_01 * 100.0))
             color = palette[idx % len(palette)]
             bar_rows.append(
-                f"""
-                <div class="cmp-bar-row">
-                    <div class="cmp-model-name" title="{m_name}">{m_name}</div>
-                    <div class="cmp-track">
-                        <div class="cmp-fill" style="width:{pct:.2f}%; background:{color};"></div>
-                    </div>
-                    <div class="cmp-score">{pct:.2f}%</div>
-                </div>
-                """
+                f'<div class="cmp-bar-row">'
+                f'<div class="cmp-model-name" title="{m_name}">{m_name}</div>'
+                f'<div class="cmp-track">'
+                f'<div class="cmp-fill" style="width:{pct:.2f}%; background:{color};"></div>'
+                f"</div>"
+                f'<div class="cmp-score">{pct:.2f}%</div>'
+                f"</div>"
             )
         blocks.append(
-            f"""
-            <div class="cmp-card">
-                <div class="cmp-metric-name">{html.escape(col)}</div>
-                {"".join(bar_rows)}
-            </div>
-            """
+            f'<div class="cmp-card">'
+            f'<div class="cmp-metric-name">{html.escape(col)}</div>'
+            f'{"".join(bar_rows)}'
+            f"</div>"
         )
 
-    st.markdown("".join(blocks), unsafe_allow_html=True)
+    _render_html("".join(blocks))
 
 
 def render_comparison_section() -> None:
