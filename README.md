@@ -148,12 +148,14 @@ pdm run streamlit run src/app.py
 
 ## 7. Hasil & Analisis Perbandingan Model
 
-> **Catatan:** Setelah `results/metrics.csv`, `results/history_cnn.png`, dan `results/history_mobilenet.png` dari folder Windows Anda di-push ke repositori ini, ganti nilai placeholder pada tabel di bawah sesuai isi `results/metrics.csv`.
+Evaluasi dilakukan pada **test set** (6 kelas: `A, AA, B, C, D, E`) dan disimpan otomatis ke `results/metrics.csv`:
 
 | Model | Accuracy | Precision | Recall | F1-Score |
 | :--- | :---: | :---: | :---: | :---: |
-| **CNN Custom** | _Isi dari `metrics.csv`_ | _Isi dari `metrics.csv`_ | _Isi dari `metrics.csv`_ | _Isi dari `metrics.csv`_ |
-| **MobileNetV2** | _Isi dari `metrics.csv`_ | _Isi dari `metrics.csv`_ | _Isi dari `metrics.csv`_ | _Isi dari `metrics.csv`_ |
+| **CNN Custom** | 84.23% (`0.8423`) | 84.85% (`0.8485`) | 84.23% (`0.8423`) | 84.03% (`0.8403`) |
+| **MobileNetV2** | **86.92%** (`0.8692`) | **87.54%** (`0.8754`) | **86.92%** (`0.8692`) | **86.86%** (`0.8686`) |
+
+**MobileNetV2** unggul pada seluruh metrik evaluasi dibandingkan CNN Custom: **+2.69%** Accuracy, **+2.69%** Precision, **+2.69%** Recall, dan **+2.83%** F1-Score.
 
 ### Grafik Riwayat Pelatihan
 
